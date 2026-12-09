@@ -1,18 +1,25 @@
-package io.github.kschafer2.securedocumentplatform;
+package io.github.kschafer2.securedocumentplatform.integration.test;
 
+import io.github.kschafer2.securedocumentplatform.integration.DocumentRepositoryTestConfig;
+import io.github.kschafer2.securedocumentplatform.integration.DocumentRow;
+import io.github.kschafer2.securedocumentplatform.persistence.PostgreSqlDocumentRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.postgresql.util.PSQLException;
 import org.postgresql.util.PSQLState;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
+import org.springframework.boot.flyway.autoconfigure.FlywayAutoConfiguration;
+import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.boot.jdbc.test.autoconfigure.JdbcTest;
 import org.springframework.context.annotation.Import;
-import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 import javax.sql.DataSource;
 import java.sql.Connection;
@@ -23,25 +30,16 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 
-@SpringBootTest
-@Import(TestConfig.class)
+@JdbcTest
+@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+@Import(DocumentRepositoryTestConfig.class)
+@ImportAutoConfiguration(FlywayAutoConfiguration.class)
 @ActiveProfiles("test")
+@Transactional(propagation = Propagation.NOT_SUPPORTED)
 class DocumentSchemaIntegrationTests {
-
-    public record DocumentRow(
-            UUID documentId,
-            String ownerSubject,
-            String fileName,
-            Long fileSizeBytes,
-            String contentType,
-            OffsetDateTime uploadedAt
-    ) {}
 
     @Autowired
     private DataSource dataSource;
-
-    @MockitoBean
-    JwtDecoder jwtDecoder;
 
     @AfterEach
     void cleanDatabase() throws SQLException {
@@ -52,6 +50,7 @@ class DocumentSchemaIntegrationTests {
     }
 
     @Test
+    @DisplayName("Document table accepts valid document row")
     void insertsValidDocument() throws SQLException {
 
         DocumentRow document = new DocumentRow(
@@ -136,6 +135,7 @@ class DocumentSchemaIntegrationTests {
     }
 
     @Test
+    @DisplayName("Document table rejects null document_id")
     void rejectsNullDocumentId() {
 
         DocumentRow document = new DocumentRow(
@@ -154,6 +154,7 @@ class DocumentSchemaIntegrationTests {
     }
 
     @Test
+    @DisplayName("Document table rejects duplicate document_id")
     void rejectsDuplicateDocumentId() throws SQLException {
 
         DocumentRow document = new DocumentRow(
@@ -185,6 +186,7 @@ class DocumentSchemaIntegrationTests {
     }
 
     @Test
+    @DisplayName("Document table rejects null owner_subject")
     void rejectsNullOwnerSubject() {
 
         DocumentRow document = new DocumentRow(
@@ -203,6 +205,7 @@ class DocumentSchemaIntegrationTests {
     }
 
     @Test
+    @DisplayName("Document table rejects null file_name")
     void rejectsNullFileName() {
 
         DocumentRow document = new DocumentRow(
@@ -221,6 +224,7 @@ class DocumentSchemaIntegrationTests {
     }
 
     @Test
+    @DisplayName("Document table rejects null file_size_bytes")
     void rejectsNullFileSizeBytes() {
 
         DocumentRow document = new DocumentRow(
@@ -239,6 +243,7 @@ class DocumentSchemaIntegrationTests {
     }
 
     @Test
+    @DisplayName("Document table rejects null content_type")
     void rejectsNullContentType() {
 
         DocumentRow document = new DocumentRow(
@@ -257,6 +262,7 @@ class DocumentSchemaIntegrationTests {
     }
 
     @Test
+    @DisplayName("Document table rejects null uploaded_at")
     void rejectsNullUploadedAt() {
 
         DocumentRow document = new DocumentRow(
@@ -275,6 +281,7 @@ class DocumentSchemaIntegrationTests {
     }
 
     @Test
+    @DisplayName("Document table duplicate file_name for same owner_subject")
     void rejectsDuplicateFileNameForSameOwnerSubject() throws SQLException {
 
         String ownerSubject = "Frank Azar";
@@ -304,10 +311,11 @@ class DocumentSchemaIntegrationTests {
         PSQLException thrown = Assertions.assertThrowsExactly(PSQLException.class, () -> insert(document2));
         Assertions.assertEquals(PSQLState.UNIQUE_VIOLATION.getState(), thrown.getSQLState());
         Assertions.assertNotNull(thrown.getServerErrorMessage());
-        Assertions.assertEquals("uq_document_owner_subject_file_name", thrown.getServerErrorMessage().getConstraint());
+        Assertions.assertEquals(PostgreSqlDocumentRepository.DOCUMENT_NAME_CONSTRAINT, thrown.getServerErrorMessage().getConstraint());
     }
 
     @Test
+    @DisplayName("Document table accepts duplicate file_name for different owner_subject")
     void insertsDuplicateFileNameForDifferentOwnerSubject() throws SQLException {
 
         String ownerSubject = "George Sanderson";
@@ -339,6 +347,7 @@ class DocumentSchemaIntegrationTests {
     }
 
     @Test
+    @DisplayName("Document table accepts case variant file_name for same owner_subject")
     void insertsCaseVariantFileNamesForSameOwner() throws SQLException {
 
         String ownerSubject = "George Sanderson";
@@ -379,6 +388,7 @@ class DocumentSchemaIntegrationTests {
 
     @ParameterizedTest
     @MethodSource("inRangeFileSizeBytes")
+    @DisplayName("Document table accepts in range file_size_bytes")
     void insertsInRangeFileSizeBytes(Long fileSizeBytes) throws SQLException {
 
         DocumentRow document = new DocumentRow(
@@ -405,6 +415,7 @@ class DocumentSchemaIntegrationTests {
 
     @ParameterizedTest
     @MethodSource("outOfRangeFileSizeBytes")
+    @DisplayName("Document table rejects out of range file_size_bytes")
     void rejectsOutOfRangeFileSizeBytes(Long fileSizeBytes) {
 
         DocumentRow document = new DocumentRow(
@@ -433,6 +444,7 @@ class DocumentSchemaIntegrationTests {
 
     @ParameterizedTest
     @MethodSource("allowedContentTypes")
+    @DisplayName("Document table accepts allowed content_type")
     void insertsAllowedContentTypes(String contentType) throws SQLException {
 
         DocumentRow document = new DocumentRow(
@@ -474,6 +486,7 @@ class DocumentSchemaIntegrationTests {
 
     @ParameterizedTest
     @MethodSource("disallowedContentTypes")
+    @DisplayName("Document table rejects disallowed content_type")
     void rejectsDisallowedContentTypes(String contentType) {
 
         DocumentRow document = new DocumentRow(
@@ -491,7 +504,7 @@ class DocumentSchemaIntegrationTests {
         Assertions.assertEquals("chk_document_content_type", thrown.getServerErrorMessage().getConstraint());
     }
 
-    private int insert(DocumentSchemaIntegrationTests.DocumentRow document) throws SQLException {
+    private int insert(DocumentRow document) throws SQLException {
         final String insertDocumentRow =
                 """
                         INSERT INTO

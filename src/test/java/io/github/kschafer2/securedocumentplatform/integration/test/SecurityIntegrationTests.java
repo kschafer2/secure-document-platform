@@ -1,8 +1,9 @@
-package io.github.kschafer2.securedocumentplatform;
+package io.github.kschafer2.securedocumentplatform.integration.test;
 
 import io.github.kschafer2.securedocumentplatform.application.DocumentService;
-import io.github.kschafer2.securedocumentplatform.web.controller.DocumentController;
 import io.github.kschafer2.securedocumentplatform.security.SecurityConfig;
+import io.github.kschafer2.securedocumentplatform.web.controller.DocumentController;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -52,7 +53,8 @@ public class SecurityIntegrationTests {
     private Resource invalidPublicKeyResource;
 
     @Test
-    void validJwtToken200() throws Exception {
+    @DisplayName("Valid JWT returns 200 OK")
+    void validJwt200() throws Exception {
         JwtEncoder jwtEncoder = getJwtEncoder(publicKeyResource, privateKeyResource);
 
         Instant now = Instant.now();
@@ -75,7 +77,8 @@ public class SecurityIntegrationTests {
     }
 
     @Test
-    void missingJwtToken401() throws Exception {
+    @DisplayName("Missing JWT returns 401 Unauthorized")
+    void missingJwt401() throws Exception {
         mockMvc.perform(get("/documents")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer ")
                 )
@@ -83,7 +86,8 @@ public class SecurityIntegrationTests {
     }
 
     @Test
-    void wrongAudienceJwtToken401() throws Exception {
+    @DisplayName("JWT with wrong audience returns 401 Unauthorized")
+    void wrongAudienceJwt401() throws Exception {
         JwtEncoder jwtEncoder = getJwtEncoder(publicKeyResource, privateKeyResource);
 
         Instant now = Instant.now();
@@ -105,7 +109,8 @@ public class SecurityIntegrationTests {
     }
 
     @Test
-    void invalidSignedJwtToken401() throws Exception {
+    @DisplayName("Unsigned JWT returns 401 Unauthorized")
+    void invalidSignedJwt401() throws Exception {
         JwtEncoder jwtEncoder = getJwtEncoder(invalidPublicKeyResource, invalidPrivateKeyResource);
 
         Instant now = Instant.now();
@@ -127,7 +132,8 @@ public class SecurityIntegrationTests {
     }
 
     @Test
-    void expiredJwtToken401() throws Exception {
+    @DisplayName("Expired JWT returns 401 Unauthorized")
+    void expiredJwt401() throws Exception {
         JwtEncoder jwtEncoder = getJwtEncoder(publicKeyResource, privateKeyResource);
 
         Instant now = Instant.now();

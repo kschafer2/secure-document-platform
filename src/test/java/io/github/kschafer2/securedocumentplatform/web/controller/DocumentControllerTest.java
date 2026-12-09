@@ -1,8 +1,8 @@
 package io.github.kschafer2.securedocumentplatform.web.controller;
 
+import io.github.kschafer2.securedocumentplatform.application.DocumentService;
 import io.github.kschafer2.securedocumentplatform.application.upload.UploadContent;
 import io.github.kschafer2.securedocumentplatform.security.SecurityConfig;
-import io.github.kschafer2.securedocumentplatform.application.DocumentService;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -59,14 +59,14 @@ class DocumentControllerTest {
 
         mockMvc.perform(multipart("/documents")
                         .file(file)
-                        .with(jwt())
+                        .with(jwt().jwt(jwt -> jwt.subject("scooby")))
                 )
                 .andExpect(status().isCreated())
                 .andExpect(header().string(HttpHeaders.LOCATION, matchesPattern("^/documents/" + uuidPattern)))
                 .andExpect(header().string(HttpHeaders.LOCATION, "/documents/" + documentId))
                 .andExpect(content().string(""));
 
-        verify(documentService).upload(any(), contentCaptor.capture());
+        verify(documentService).upload("scooby", contentCaptor.capture());
 
         UploadContent captured = contentCaptor.getValue();
 

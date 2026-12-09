@@ -15,7 +15,46 @@ import java.util.UUID;
 @Repository
 public class PostgreSqlDocumentRepository implements DocumentRepository {
 
-    private static final String DOCUMENT_NAME_CONSTRAINT = "uq_document_owner_subject_file_name";
+    public static final String SAVE_SQL = """
+                    INSERT INTO
+                      DOCUMENT (
+                        document_id,
+                        owner_subject,
+                        file_name,
+                        file_size_bytes,
+                        content_type
+                      )
+                    VALUES
+                      (
+                    :documentId,
+                    :ownerSubject,
+                    :fileName,
+                    :fileSizeBytes,
+                    :contentType
+                      );
+            """;
+
+    public static final String DELETE_BY_DOCUMENT_ID_AND_OWNER_SUBJECT_SQL = """
+                    DELETE FROM document
+                    WHERE
+                      document_id = :documentId
+                      AND owner_subject = :ownerSubject;
+            """;
+
+    public static final String EXISTS_BY_OWNER_SUBJECT_AND_FILE_NAME_SQL = """
+                    SELECT
+                      EXISTS (
+                        SELECT
+                          1
+                        FROM
+                          document
+                        WHERE
+                          owner_subject = :ownerSubject
+                          AND file_name = :fileName
+                      );
+            """;
+
+    public static final String DOCUMENT_NAME_CONSTRAINT = "uq_document_owner_subject_file_name";
 
     private final JdbcClient jdbcClient;
 
@@ -25,28 +64,8 @@ public class PostgreSqlDocumentRepository implements DocumentRepository {
 
     @Override
     public void save(NewDocument document) {
-        String sql =
-                """
-                        INSERT INTO
-                          DOCUMENT (
-                            document_id,
-                            owner_subject,
-                            file_name,
-                            file_size_bytes,
-                            content_type
-                          )
-                        VALUES
-                          (
-                        :documentId,
-                        :ownerSubject,
-                        :fileName,
-                        :fileSizeBytes,
-                        :contentType
-                          );
-                """;
-
         try {
-            jdbcClient.sql(sql)
+            jdbcClient.sql(SAVE_SQL)
                     .paramSource(document)
                     .update();
         } catch(DuplicateKeyException e) {
@@ -66,25 +85,11 @@ public class PostgreSqlDocumentRepository implements DocumentRepository {
 
     @Override
     public boolean existsByOwnerSubjectAndFileName(String ownerSubject, String fileName) {
-        String sql =
-                """
-                        SELECT
-                          EXISTS (
-                            SELECT
-                              1
-                            FROM
-                              document
-                            WHERE
-                              owner_subject = :ownerSubject
-                              AND file_name = :fileName
-                          );
-                """;
-
         MapSqlParameterSource mapSqlParameterSource = new MapSqlParameterSource()
                 .addValue("ownerSubject", ownerSubject)
                 .addValue("fileName", fileName);
 
-        return jdbcClient.sql(sql)
+        return jdbcClient.sql(EXISTS_BY_OWNER_SUBJECT_AND_FILE_NAME_SQL)
                 .paramSource(mapSqlParameterSource)
                 .query(Boolean.class)
                 .single();
@@ -92,19 +97,11 @@ public class PostgreSqlDocumentRepository implements DocumentRepository {
 
     @Override
     public void deleteByDocumentIdAndOwnerSubject(UUID documentId, String ownerSubject) {
-        String sql =
-                """
-                        DELETE FROM document
-                        WHERE
-                          document_id = :documentId
-                          AND owner_subject = :ownerSubject;
-                """;
-
         MapSqlParameterSource mapSqlParameterSource = new MapSqlParameterSource()
                 .addValue("documentId", documentId)
                 .addValue("ownerSubject", ownerSubject);
 
-        jdbcClient.sql(sql)
+        jdbcClient.sql(DELETE_BY_DOCUMENT_ID_AND_OWNER_SUBJECT_SQL)
                 .paramSource(mapSqlParameterSource)
                 .update();
     }

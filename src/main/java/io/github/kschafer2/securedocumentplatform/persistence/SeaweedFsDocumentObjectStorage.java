@@ -10,7 +10,7 @@ import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import java.io.InputStream;
 import java.util.UUID;
 
-public class SeaweedFsDocumentObjectStorage implements ObjectStorage, AutoCloseable {
+public class SeaweedFsDocumentObjectStorage implements ObjectStorage {
 
     private final S3Client s3Client;
     private final String bucket;
@@ -33,10 +33,5 @@ public class SeaweedFsDocumentObjectStorage implements ObjectStorage, AutoClosea
         } catch (SdkException e) {
             throw new ObjectStorageException("Failed to store document content for documentId: " + documentId, e);
         }
-    }
-
-    @Override
-    public void close() {
-        s3Client.close();
     }
 }

@@ -19,8 +19,8 @@ public class SeaweedFsConfig {
     }
 
     @Bean
-    public SeaweedFsDocumentObjectStorage seaweedFsDocumentObjectStorage() {
-        S3Client s3Client = S3Client.builder()
+    public S3Client s3Client() {
+        return S3Client.builder()
                 .endpointOverride(seaweedFsProperties.endpoint())
                 .region(Region.of(seaweedFsProperties.region()))
                 .credentialsProvider(
@@ -33,7 +33,10 @@ public class SeaweedFsConfig {
                 )
                 .forcePathStyle(true)
                 .build();
+    }
 
+    @Bean
+    public SeaweedFsDocumentObjectStorage seaweedFsDocumentObjectStorage(S3Client s3Client) {
         return new SeaweedFsDocumentObjectStorage(s3Client, seaweedFsProperties.bucket());
     }
 }
