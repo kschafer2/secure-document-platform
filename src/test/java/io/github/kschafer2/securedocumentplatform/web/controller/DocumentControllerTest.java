@@ -21,6 +21,7 @@ import java.util.regex.Pattern;
 
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
@@ -66,7 +67,7 @@ class DocumentControllerTest {
                 .andExpect(header().string(HttpHeaders.LOCATION, "/documents/" + documentId))
                 .andExpect(content().string(""));
 
-        verify(documentService).upload("scooby", contentCaptor.capture());
+        verify(documentService).upload(eq("scooby"), contentCaptor.capture());
 
         UploadContent captured = contentCaptor.getValue();
 
