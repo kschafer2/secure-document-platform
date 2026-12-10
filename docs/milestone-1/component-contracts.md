@@ -117,6 +117,7 @@ If object deletion succeeds but metadata deletion fails, the operation fails and
 - validate filename rules
 - validate filenames and reject invalid input
 - validate file size
+- validate the detected content type against the supported allowlist
 
 ### Contract
 
@@ -124,6 +125,8 @@ If object deletion succeeds but metadata deletion fails, the operation fails and
 validateFileName(fileName)
 
 validateFileSize(fileSizeBytes)
+
+validateContentType(contentType)
 ```
 
 Validation rules and limits are defined in [`data-model.md`](data-model.md) rather than duplicated here.
@@ -143,18 +146,17 @@ Milestone 1 rejects invalid filenames rather than truncating, renaming, or other
 
 ---
 
-## MimeTypeResolver
+## ContentTypeDetector
 
 ### Responsibilities
 
 - inspect document content
 - determine the canonical MIME type
-- report when content cannot be identified as a supported type
 
 ### Contract
 
 ```text
-resolve(contentStream) -> canonicalMimeType
+detect(contentStream) -> canonicalMimeType
 ```
 
 The server-detected canonical MIME type is authoritative. A mismatch with the client-provided MIME type or filename extension is not itself an error when the detected type is supported. The validated filename remains unchanged.
@@ -296,7 +298,7 @@ Request / Response Handler
 DocumentService
     |
     +---- DocumentValidator
-    +---- MimeTypeResolver
+    +---- ContentTypeDetector
     +---- IdGenerator
     +---- DocumentRepository
     +---- ObjectStorage

@@ -22,3 +22,7 @@ spring:
           public-key-location: classpath:auth/test-public-key.pem
           audiences:
             - secure-document-platform
+  servlet:
+    multipart:
+      max-file-size: 1KB
+      max-request-size: 2KB

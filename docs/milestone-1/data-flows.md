@@ -55,7 +55,7 @@ Request / Response Handler
 Authentication Boundary
 DocumentService
 DocumentValidator
-MimeTypeResolver
+ContentTypeDetector
 IdGenerator
 DocumentRepository
 ObjectStorage
@@ -84,7 +84,7 @@ ObjectStorage
 6. DocumentService asks DocumentValidator to validate the filename.
    Invalid filenames are rejected rather than rewritten.
 
-7. DocumentService asks MimeTypeResolver to inspect the file contents
+7. DocumentService asks ContentTypeDetector to inspect the file contents
    and determine the canonical MIME type.
 
 8. DocumentService asks DocumentRepository whether the candidate

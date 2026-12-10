@@ -2,12 +2,15 @@ package io.github.kschafer2.securedocumentplatform.web.error;
 
 import io.github.kschafer2.securedocumentplatform.application.upload.exception.*;
 import jakarta.servlet.http.HttpServletRequest;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ProblemDetail;
+import org.springframework.http.*;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.ServletWebRequest;
+import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 @RestControllerAdvice
@@ -121,6 +124,25 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         );
         problemDetail.setProperty("code", "SYSTEM_ERROR");
         return problemDetail;
+    }
+
+    @Override
+    protected @Nullable ResponseEntity<Object> handleMaxUploadSizeExceededException(
+            MaxUploadSizeExceededException ex,
+            HttpHeaders headers,
+            HttpStatusCode status,
+            WebRequest request
+    ) {
+        HttpServletRequest servletRequest =
+                ((ServletWebRequest) request).getRequest();
+
+        return handleExceptionInternal(
+                ex,
+                handleOversizedFile(servletRequest),
+                headers,
+                status,
+                request
+        );
     }
 
     private static void logDebug(String message, HttpServletRequest request) {

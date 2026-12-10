@@ -477,7 +477,6 @@ Integration tests primarily prove actual persisted state and infrastructure beha
 
 The following areas have not yet been fully worked through as acceptance tests:
 
-- exact response-body schema for application errors
 - logging and metrics assertions for failure paths
 - any future reconciliation behavior for stale metadata
 

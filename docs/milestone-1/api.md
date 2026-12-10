@@ -50,6 +50,8 @@ The server does not trust client-supplied size information, the overall HTTP `Co
 - If the filename already exists for the same owner, reject the upload with `409 Conflict`.
 - Persist metadata in PostgreSQL.
 - Store document bytes in private object storage.
+- If metadata persistence fails, return `500 Internal Server Error` and do not write to object storage.
+- If the object-storage write fails after metadata persistence, attempt compensating metadata deletion and return `503 Service Unavailable` with application error code `OBJECT_STORAGE_UNAVAILABLE`; compensation failure does not change the `503` outcome.
 
 Validation uses first-failure precedence in this order:
 
