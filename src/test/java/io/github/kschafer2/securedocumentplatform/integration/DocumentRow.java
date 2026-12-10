@@ -1,12 +1,13 @@
-package io.github.kschafer2.securedocumentplatform.controller.dto;
+package io.github.kschafer2.securedocumentplatform.integration;
 
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
-public record DocumentMetadata(
+public record DocumentRow(
         UUID documentId,
+        String ownerSubject,
         String fileName,
-        long fileSizeBytes,
+        Long fileSizeBytes,
         String contentType,
         OffsetDateTime uploadedAt
 ) {}

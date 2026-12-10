@@ -8,6 +8,8 @@
 - The API never accepts `owner_subject` or an equivalent owner identifier from the client.
 - For document-specific operations, a document that does not exist and a document owned by another user are both exposed as `404 Not Found`.
 - JSON is used for metadata responses.
+- Structured API errors use RFC 9457 Problem Details with `Content-Type: application/problem+json`.
+- Application-specific error identifiers are exposed through the Problem Details extension property `code`.
 - Raw file bytes are returned directly for document content downloads.
 - Object storage remains private and is not exposed directly to clients.
 
@@ -48,6 +50,8 @@ The server does not trust client-supplied size information, the overall HTTP `Co
 - If the filename already exists for the same owner, reject the upload with `409 Conflict`.
 - Persist metadata in PostgreSQL.
 - Store document bytes in private object storage.
+- If metadata persistence fails, return `500 Internal Server Error` and do not write to object storage.
+- If the object-storage write fails after metadata persistence, attempt compensating metadata deletion and return `503 Service Unavailable` with application error code `OBJECT_STORAGE_UNAVAILABLE`; compensation failure does not change the `503` outcome.
 
 Validation uses first-failure precedence in this order:
 
@@ -78,13 +82,16 @@ If the authenticated owner already has a document with the same case-sensitive f
 
 ```http
 HTTP/1.1 409 Conflict
-Content-Type: application/json
+Content-Type: application/problem+json
 ```
 
 ```json
 {
-  "code": "DOCUMENT_NAME_CONFLICT",
-  "message": "A document with this filename already exists."
+  "detail": "A document with this filename already exists.",
+  "instance": "/documents",
+  "status": 409,
+  "title": "Conflict",
+  "code": "DOCUMENT_NAME_CONFLICT"
 }
 ```
 

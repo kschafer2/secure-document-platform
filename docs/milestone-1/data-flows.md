@@ -55,7 +55,7 @@ Request / Response Handler
 Authentication Boundary
 DocumentService
 DocumentValidator
-MimeTypeResolver
+ContentTypeDetector
 IdGenerator
 DocumentRepository
 ObjectStorage
@@ -84,7 +84,7 @@ ObjectStorage
 6. DocumentService asks DocumentValidator to validate the filename.
    Invalid filenames are rejected rather than rewritten.
 
-7. DocumentService asks MimeTypeResolver to inspect the file contents
+7. DocumentService asks ContentTypeDetector to inspect the file contents
    and determine the canonical MIME type.
 
 8. DocumentService asks DocumentRepository whether the candidate
@@ -252,7 +252,7 @@ If both the object-store write and compensating metadata deletion fail:
 ```text
 metadata exists
     ↓
-object content does not
+object content may or may not exist
     ↓
 compensating metadata delete fails
     ↓
@@ -261,7 +261,7 @@ stale metadata remains
 
 Milestone 1 accepts this state temporarily.
 
-A future reconciliation process may identify and remove stale metadata.
+A future reconciliation process may identify and remove stale metadata and orphaned content.
 
 The failure is returned to the caller.
 

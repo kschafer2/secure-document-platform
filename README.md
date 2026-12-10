@@ -58,7 +58,7 @@ The project favors explicit tradeoffs and incremental evolution over introducing
 
 **Current milestone: Milestone 1 — Core Document Service**
 
-Milestone 1 is currently in the design phase.
+Milestone 1 is currently in implementation.
 
 Completed design work includes:
 
@@ -69,7 +69,7 @@ Completed design work includes:
 - architecture decision records
 - upload workflow and failure-handling design
 
-Implementation will follow once the core flows and boundaries are sufficiently defined.
+The authenticated document-upload flow is implemented; the remaining Milestone 1 endpoints are still in progress.
 
 ---
 
@@ -338,7 +338,7 @@ Request / Response Handler
 Authentication Boundary
 DocumentService
 DocumentValidator
-MimeTypeResolver
+ContentTypeDetector
 IdGenerator
 DocumentRepository
 ObjectStorage
@@ -531,7 +531,7 @@ The local services are available at:
 | PostgreSQL | `localhost:5432` |
 | SeaweedFS S3 API | `http://localhost:8333` |
 
-At this stage of the project, the Spring Boot application does not yet connect to PostgreSQL or SeaweedFS. Issue #2 establishes the application and its local infrastructure independently; application integration is added in later issues.
+The Spring Boot application connects to PostgreSQL and SeaweedFS using the local `.env` configuration.
 
 ### Build and Test
 
