@@ -3,6 +3,7 @@ package io.github.kschafer2.securedocumentplatform.integration.test;
 import io.github.kschafer2.securedocumentplatform.integration.DocumentRepositoryTestConfig;
 import io.github.kschafer2.securedocumentplatform.integration.DocumentRow;
 import io.github.kschafer2.securedocumentplatform.integration.ObjectStorageTestConfig;
+import io.github.kschafer2.securedocumentplatform.integration.TestDocumentRepositoryOperations;
 import io.github.kschafer2.securedocumentplatform.persistence.SeaweedFsProperties;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
@@ -21,6 +22,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import software.amazon.awssdk.services.s3.S3Client;
 
+import java.time.OffsetDateTime;
 import java.util.UUID;
 
 import static io.github.kschafer2.securedocumentplatform.integration.TestDocumentRepositoryOperations.cleanTable;
@@ -29,7 +31,9 @@ import static io.github.kschafer2.securedocumentplatform.integration.TestObjectS
 import static io.github.kschafer2.securedocumentplatform.integration.TestObjectStorageOperations.getObjectBytes;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
@@ -80,5 +84,34 @@ public class DocumentHttpIntegrationTests {
 
         Assertions.assertEquals(documentId, documentRow.documentId());
         assertThat(retrievedBytes).isEqualTo(file.getBytes());
+    }
+
+    @Test
+    void listDocuments() throws Exception {
+        DocumentRow document1 = new DocumentRow(
+                UUID.randomUUID(),
+                "owner1",
+                "file1",
+                14L,
+                "text/plain",
+                OffsetDateTime.now()
+        );
+        DocumentRow document2 = new DocumentRow(
+                UUID.randomUUID(),
+                "owner2",
+                "file2",
+                14L,
+                "text/plain",
+                OffsetDateTime.now()
+        );
+        int inserted = TestDocumentRepositoryOperations.insertDocuments(jdbcClient, document1, document2);
+
+        Assertions.assertEquals(2, inserted);
+
+        mockMvc.perform(get("/documents").with(jwt().jwt(jwt -> jwt.subject("owner1"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].documentId").value(document1.documentId().toString()));
     }
 }

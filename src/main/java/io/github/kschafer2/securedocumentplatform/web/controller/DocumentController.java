@@ -1,15 +1,15 @@
 package io.github.kschafer2.securedocumentplatform.web.controller;
 
-import io.github.kschafer2.securedocumentplatform.web.response.DocumentMetadataResponse;
 import io.github.kschafer2.securedocumentplatform.application.DocumentService;
 import io.github.kschafer2.securedocumentplatform.web.adapter.MultipartFileUploadContent;
+import io.github.kschafer2.securedocumentplatform.web.response.DocumentMetadataResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import java.security.Principal;
@@ -45,7 +45,20 @@ public class DocumentController {
     public ResponseEntity<List<DocumentMetadataResponse>> listDocuments(HttpServletRequest httpRequest, Principal auth) {
         logRequest(httpRequest, auth);
 
-        return ResponseEntity.ok(List.of());
+        return ResponseEntity.ok(
+                documentService.listDocuments(auth.getName())
+                        .stream()
+                        .map(documentListing ->
+                                new DocumentMetadataResponse(
+                                        documentListing.documentId(),
+                                        documentListing.fileName(),
+                                        documentListing.fileSizeBytes(),
+                                        documentListing.contentType(),
+                                        documentListing.uploadedAt()
+                                )
+                        )
+                        .toList()
+        );
     }
 
     @GetMapping(path = "/{documentId}", produces = MediaType.APPLICATION_JSON_VALUE)

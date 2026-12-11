@@ -496,6 +496,7 @@ The following areas have not yet been fully worked through as acceptance tests:
 **Then**
 - return `200 OK`
 - return only documents owned by the authenticated user
+- return documents in the documented order.
 - do not include documents owned by other users
 
 ### Authenticated User With No Documents

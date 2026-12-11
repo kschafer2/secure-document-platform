@@ -1,6 +1,7 @@
 package io.github.kschafer2.securedocumentplatform.web.controller;
 
 import io.github.kschafer2.securedocumentplatform.application.DocumentService;
+import io.github.kschafer2.securedocumentplatform.application.list.DocumentListing;
 import io.github.kschafer2.securedocumentplatform.application.upload.UploadContent;
 import io.github.kschafer2.securedocumentplatform.security.SecurityConfig;
 import org.junit.jupiter.api.Assertions;
@@ -16,14 +17,16 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.time.OffsetDateTime;
+import java.util.Collections;
+import java.util.List;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -77,12 +80,63 @@ class DocumentControllerTest {
 
     @Test
     void listDocuments() throws Exception {
+        OffsetDateTime now = OffsetDateTime.parse("2026-12-10T12:00:00Z");
+        OffsetDateTime now2 = now.minusMinutes(1);
+
+        List<DocumentListing> documentListings = List.of(
+                new DocumentListing(
+                        UUID.randomUUID(),
+                        "file",
+                        8L,
+                        "text/plain",
+                        now
+                ),
+                new DocumentListing(
+                        UUID.randomUUID(),
+                        "file2",
+                        12L,
+                        "application/pdf",
+                        now2
+                )
+        );
+
+        when(documentService.listDocuments("scooby"))
+                .thenReturn(documentListings);
+
         mockMvc.perform(get("/documents")
-                        .with(jwt())
+                        .with(jwt().jwt(jwt -> jwt.subject("scooby")))
                 )
                 .andExpect(status().is(200))
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
-                .andExpect(jsonPath("$").isArray());
+                .andExpect(jsonPath("$").isArray())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].documentId").value(documentListings.get(0).documentId().toString()))
+                .andExpect(jsonPath("$[0].fileName").value("file"))
+                .andExpect(jsonPath("$[0].fileSizeBytes").value(8))
+                .andExpect(jsonPath("$[0].contentType").value("text/plain"))
+                .andExpect(jsonPath("$[0].uploadedAt").value("2026-12-10T12:00:00Z"))
+                .andExpect(jsonPath("$[0].ownerSubject").doesNotHaveJsonPath())
+                .andExpect(jsonPath("$[1].documentId").value(documentListings.get(1).documentId().toString()))
+                .andExpect(jsonPath("$[1].fileName").value("file2"))
+                .andExpect(jsonPath("$[1].fileSizeBytes").value(12))
+                .andExpect(jsonPath("$[1].contentType").value("application/pdf"))
+                .andExpect(jsonPath("$[1].uploadedAt").value("2026-12-10T11:59:00Z"))
+                .andExpect(jsonPath("$[1].ownerSubject").doesNotHaveJsonPath());
+
+    }
+
+    @Test
+    void listDocumentsEmptyList() throws Exception {
+        when(documentService.listDocuments("scooby"))
+                .thenReturn(Collections.emptyList());
+
+        mockMvc.perform(get("/documents")
+                        .with(jwt().jwt(jwt -> jwt.subject("scooby")))
+                )
+                .andExpect(status().is(200))
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$").isArray())
+                .andExpect(jsonPath("$.length()").value(0));
     }
 
     @Test
@@ -144,6 +198,8 @@ class DocumentControllerTest {
     void noAuthenticationListDocuments() throws Exception {
         mockMvc.perform(get("/documents"))
                 .andExpect(status().is(401));
+
+        verifyNoInteractions(documentService);
     }
 
     @Test

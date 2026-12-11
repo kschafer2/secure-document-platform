@@ -1,5 +1,6 @@
 package io.github.kschafer2.securedocumentplatform.application;
 
+import io.github.kschafer2.securedocumentplatform.application.list.DocumentListing;
 import io.github.kschafer2.securedocumentplatform.application.upload.*;
 import io.github.kschafer2.securedocumentplatform.application.upload.exception.DocumentFileReadException;
 import io.github.kschafer2.securedocumentplatform.application.upload.exception.DocumentNameConflictException;
@@ -11,12 +12,15 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.MediaType;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
@@ -206,6 +210,45 @@ class DefaultDocumentServiceTest {
         );
 
         assertThat(objectStorageException.getSuppressed()).containsExactly(suppressedException);
+    }
+
+    @Test
+    void listDocuments() {
+        String ownerSubject = "burt";
+
+        List<DocumentListing> documentListings = List.of(
+                new DocumentListing(
+                        UUID.randomUUID(),
+                        "file",
+                        8L,
+                        "text/plain",
+                        OffsetDateTime.now()
+                )
+        );
+
+        when(documentRepository.findAllByOwnerSubject(ownerSubject))
+                .thenReturn(documentListings);
+
+        List<DocumentListing> result = documentService.listDocuments(ownerSubject);
+
+        Assertions.assertEquals(documentListings, result);
+        verifyNoInteractions(objectStorage);
+    }
+
+    @Test
+    void listDocumentsLookupFailure() {
+        DataAccessResourceFailureException failure = new DataAccessResourceFailureException("oops");
+
+        when(documentRepository.findAllByOwnerSubject("scooby"))
+                .thenThrow(failure);
+
+        DataAccessResourceFailureException thrown = Assertions.assertThrows(
+                DataAccessResourceFailureException.class,
+                () -> documentService.listDocuments("scooby")
+        );
+
+        assertThat(thrown).isSameAs(failure);
+        verifyNoInteractions(objectStorage);
     }
 }
 

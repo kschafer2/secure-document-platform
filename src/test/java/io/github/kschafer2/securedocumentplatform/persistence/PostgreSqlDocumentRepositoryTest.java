@@ -1,5 +1,6 @@
 package io.github.kschafer2.securedocumentplatform.persistence;
 
+import io.github.kschafer2.securedocumentplatform.application.list.DocumentListing;
 import io.github.kschafer2.securedocumentplatform.application.upload.NewDocument;
 import io.github.kschafer2.securedocumentplatform.application.upload.exception.DocumentNameConflictException;
 import org.junit.jupiter.api.Assertions;
@@ -16,6 +17,8 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
+import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -32,7 +35,10 @@ class PostgreSqlDocumentRepositoryTest {
     JdbcClient.StatementSpec statementSpec;
 
     @Mock
-    JdbcClient.MappedQuerySpec<Boolean> mappedQuerySpec;
+    JdbcClient.MappedQuerySpec<Boolean> booleanMappedQuerySpec;
+
+    @Mock
+    JdbcClient.MappedQuerySpec<DocumentListing> documentListingMappedQuerySpec;
 
     @Mock
     PSQLException psqlException;
@@ -118,8 +124,8 @@ class PostgreSqlDocumentRepositoryTest {
                 .thenReturn(statementSpec);
         ArgumentCaptor<MapSqlParameterSource> captor = ArgumentCaptor.forClass(MapSqlParameterSource.class);
         when(statementSpec.paramSource(captor.capture())).thenReturn(statementSpec);
-        when(statementSpec.query(Boolean.class)).thenReturn(mappedQuerySpec);
-        when(mappedQuerySpec.single()).thenReturn(Boolean.TRUE);
+        when(statementSpec.query(Boolean.class)).thenReturn(booleanMappedQuerySpec);
+        when(booleanMappedQuerySpec.single()).thenReturn(Boolean.TRUE);
 
         String ownerSubject = "scooby";
         String fileName = "doo";
@@ -149,5 +155,24 @@ class PostgreSqlDocumentRepositoryTest {
 
         Assertions.assertEquals(documentId, paramSource.getValue("documentId"));
         Assertions.assertEquals(ownerSubject, paramSource.getValue("ownerSubject"));
+    }
+
+    @Test
+    void findAllByOwnerSubject() {
+        List<DocumentListing> documentListings = List.of(new DocumentListing(UUID.randomUUID(), "file", 12L, "text/plain", OffsetDateTime.now()));
+
+        when(jdbcClient.sql(PostgreSqlDocumentRepository.FIND_ALL_BY_OWNER_SUBJECT_SQL))
+                .thenReturn(statementSpec);
+        ArgumentCaptor<MapSqlParameterSource> captor = ArgumentCaptor.forClass(MapSqlParameterSource.class);
+        when(statementSpec.paramSource(captor.capture())).thenReturn(statementSpec);
+        when(statementSpec.query(DocumentListing.class)).thenReturn(documentListingMappedQuerySpec);
+        when(documentListingMappedQuerySpec.list()).thenReturn(documentListings);
+
+        List<DocumentListing> result = repository.findAllByOwnerSubject("scooby");
+
+        MapSqlParameterSource paramSource = captor.getValue();
+
+        Assertions.assertEquals("scooby", paramSource.getValue("ownerSubject"));
+        Assertions.assertEquals(result, documentListings);
     }
 }
