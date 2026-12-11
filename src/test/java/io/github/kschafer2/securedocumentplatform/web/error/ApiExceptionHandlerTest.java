@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
@@ -19,6 +20,7 @@ import java.io.IOException;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -351,6 +353,32 @@ class ApiExceptionHandlerTest {
                                 .file(file)
                                 .with(jwt())
                 )
+                .andExpect(
+                        status().is(500)
+                )
+                .andExpect(
+                        content().contentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE)
+                )
+                .andExpect(
+                        jsonPath("$.status")
+                                .value(500)
+                )
+                .andExpect(
+                        jsonPath("$.code")
+                                .value("SYSTEM_ERROR")
+                )
+                .andExpect(
+                        jsonPath("$.detail")
+                                .value("An unexpected error occurred.")
+                );
+    }
+
+    @Test
+    void handleDatabaseConnectionFailure() throws Exception {
+        when(documentService.listDocuments(any()))
+                .thenThrow(new DataAccessResourceFailureException("oops!"));
+
+        mockMvc.perform(get("/documents").with(jwt()))
                 .andExpect(
                         status().is(500)
                 )

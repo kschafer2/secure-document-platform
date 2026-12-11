@@ -1,12 +1,9 @@
 package io.github.kschafer2.securedocumentplatform.application;
 
-import io.github.kschafer2.securedocumentplatform.application.upload.NewDocument;
-import io.github.kschafer2.securedocumentplatform.application.upload.UploadContent;
+import io.github.kschafer2.securedocumentplatform.application.list.DocumentListing;
+import io.github.kschafer2.securedocumentplatform.application.upload.*;
 import io.github.kschafer2.securedocumentplatform.application.upload.exception.DocumentFileReadException;
 import io.github.kschafer2.securedocumentplatform.application.upload.exception.DocumentNameConflictException;
-import io.github.kschafer2.securedocumentplatform.application.upload.DocumentIdGenerator;
-import io.github.kschafer2.securedocumentplatform.application.upload.DocumentValidator;
-import io.github.kschafer2.securedocumentplatform.application.upload.ContentTypeDetector;
 import io.github.kschafer2.securedocumentplatform.application.upload.exception.ObjectStorageException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -14,6 +11,7 @@ import org.springframework.stereotype.Service;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -87,5 +85,10 @@ public class DefaultDocumentService implements DocumentService {
             throw (ObjectStorageException) e;
         }
         return documentId;
+    }
+
+    @Override
+    public List<DocumentListing> listDocuments(String ownerSubject) {
+        return documentRepository.findAllByOwnerSubject(ownerSubject);
     }
 }

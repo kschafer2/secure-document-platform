@@ -140,6 +140,7 @@ If the authenticated user has no documents:
 
 - The endpoint returns only documents owned by the authenticated user.
 - `owner_subject` is not included in the response.
+- Documents are returned in descending order of upload time, with descending document ID as a tie-breaker.
 - Pagination is out of scope for Milestone 1.
 - If the PostgreSQL lookup fails, return `500 Internal Server Error`.
 

@@ -1,11 +1,9 @@
 package io.github.kschafer2.securedocumentplatform.integration.test;
 
 import io.github.kschafer2.securedocumentplatform.application.DocumentService;
+import io.github.kschafer2.securedocumentplatform.application.list.DocumentListing;
 import io.github.kschafer2.securedocumentplatform.application.upload.UploadContent;
-import io.github.kschafer2.securedocumentplatform.integration.DocumentRepositoryTestConfig;
-import io.github.kschafer2.securedocumentplatform.integration.DocumentRow;
-import io.github.kschafer2.securedocumentplatform.integration.ObjectStorageTestConfig;
-import io.github.kschafer2.securedocumentplatform.integration.TestObjectStorageOperations;
+import io.github.kschafer2.securedocumentplatform.integration.*;
 import io.github.kschafer2.securedocumentplatform.persistence.SeaweedFsProperties;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
@@ -21,6 +19,8 @@ import software.amazon.awssdk.services.s3.S3Client;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.UUID;
 
 import static io.github.kschafer2.securedocumentplatform.integration.TestDocumentRepositoryOperations.cleanTable;
@@ -32,8 +32,6 @@ import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
 @Import({DocumentRepositoryTestConfig.class, ObjectStorageTestConfig.class})
 @ActiveProfiles("test")
 class DocumentServiceIntegrationTests {
-
-	private static final String OWNER_SUBJECT = "barney";
 
     @Autowired
 	DocumentService documentService;
@@ -56,6 +54,7 @@ class DocumentServiceIntegrationTests {
 	@Test
 	@DisplayName("Upload successfully uploads a document")
 	void documentUploadSuccess() {
+		String ownerSubject = "barney";
 		UploadContent content = new UploadContent() {
 
 			final byte[] bytes = "file".getBytes();
@@ -75,7 +74,7 @@ class DocumentServiceIntegrationTests {
 				return new ByteArrayInputStream(bytes);
 			}
 		};
-        UUID documentId = documentService.upload(OWNER_SUBJECT, content);
+        UUID documentId = documentService.upload(ownerSubject, content);
 		DocumentRow documentRow = selectDocumentById(jdbcClient, documentId);
 		byte[] expectedBytes;
 
@@ -89,11 +88,95 @@ class DocumentServiceIntegrationTests {
 				TestObjectStorageOperations.getObjectBytes(s3Client, seaweedFsProperties.bucket(), documentId);
 
 		Assertions.assertEquals(documentId, documentRow.documentId());
-		Assertions.assertEquals(OWNER_SUBJECT, documentRow.ownerSubject());
+		Assertions.assertEquals(ownerSubject, documentRow.ownerSubject());
 		Assertions.assertEquals(content.name(), documentRow.fileName());
 		Assertions.assertEquals(content.size(), documentRow.fileSizeBytes());
 		Assertions.assertEquals("text/plain", documentRow.contentType());
 		Assertions.assertNotNull(documentRow.uploadedAt());
 		assertThat(expectedBytes).isEqualTo(retrievedBytes);
+	}
+
+	@Test
+	void listDocumentsForOwner() {
+		OffsetDateTime retrieveFirst = OffsetDateTime.parse("2026-12-11T10:00:00Z");
+		OffsetDateTime retrieveSecond = retrieveFirst.minusMinutes(1);
+		UUID tieBreakLoser = UUID.fromString("00000000-0000-4000-8000-000000000001");
+		UUID tieBreakWinner = UUID.fromString("00000000-0000-4000-8000-000000000002");
+
+		DocumentRow document1 = new DocumentRow(
+				tieBreakLoser,
+				"scooby",
+				"file1",
+				14L,
+				"text/plain",
+				retrieveFirst
+		);
+		DocumentRow document2 = new DocumentRow(
+				tieBreakWinner,
+				"scooby",
+				"file2",
+				15L,
+				"application/pdf",
+				retrieveFirst
+		);
+		DocumentRow document3 = new DocumentRow(
+				UUID.randomUUID(),
+				"scooby",
+				"file3",
+				16L,
+				"image/jpeg",
+				retrieveSecond
+		);
+		DocumentRow document4 = new DocumentRow(
+				UUID.randomUUID(),
+				"shaggy",
+				"file4",
+				16L,
+				"text/plain",
+				OffsetDateTime.now()
+		);
+		int inserted = TestDocumentRepositoryOperations.insertDocuments(
+				jdbcClient, document1, document2, document3, document4
+		);
+		Assertions.assertEquals(4, inserted);
+
+		List<DocumentListing> documentListings = documentService.listDocuments("scooby");
+
+		Assertions.assertEquals(3, documentListings.size());
+		Assertions.assertEquals(document2.documentId(), documentListings.getFirst().documentId());
+		Assertions.assertEquals(document2.fileName(), documentListings.getFirst().fileName());
+		Assertions.assertEquals(document2.fileSizeBytes(), documentListings.getFirst().fileSizeBytes());
+		Assertions.assertEquals(document2.contentType(), documentListings.getFirst().contentType());
+		Assertions.assertEquals(document2.uploadedAt(), documentListings.getFirst().uploadedAt());
+		Assertions.assertEquals(document1.documentId(), documentListings.get(1).documentId());
+		Assertions.assertEquals(document1.fileName(), documentListings.get(1).fileName());
+		Assertions.assertEquals(document1.fileSizeBytes(), documentListings.get(1).fileSizeBytes());
+		Assertions.assertEquals(document1.contentType(), documentListings.get(1).contentType());
+		Assertions.assertEquals(document1.uploadedAt(), documentListings.get(1).uploadedAt());
+		Assertions.assertEquals(document3.documentId(), documentListings.get(2).documentId());
+		Assertions.assertEquals(document3.fileName(), documentListings.get(2).fileName());
+		Assertions.assertEquals(document3.fileSizeBytes(), documentListings.get(2).fileSizeBytes());
+		Assertions.assertEquals(document3.contentType(), documentListings.get(2).contentType());
+		Assertions.assertEquals(document3.uploadedAt(), documentListings.get(2).uploadedAt());
+	}
+
+	@Test
+	void listDocumentsForOwnerWithoutDocuments() {
+		int inserted = TestDocumentRepositoryOperations.insertDocuments(
+				jdbcClient,
+				new DocumentRow(
+						UUID.randomUUID(),
+						"scooby",
+						"file1",
+						14L,
+						"text/plain",
+						OffsetDateTime.now()
+				)
+		);
+		Assertions.assertEquals(1, inserted);
+
+		List<DocumentListing> santasList = documentService.listDocuments("santa");
+
+		Assertions.assertTrue(santasList.isEmpty());
 	}
 }

@@ -1,6 +1,7 @@
 package io.github.kschafer2.securedocumentplatform.persistence;
 
 import io.github.kschafer2.securedocumentplatform.application.DocumentRepository;
+import io.github.kschafer2.securedocumentplatform.application.list.DocumentListing;
 import io.github.kschafer2.securedocumentplatform.application.upload.NewDocument;
 import io.github.kschafer2.securedocumentplatform.application.upload.exception.DocumentNameConflictException;
 import org.postgresql.util.PSQLException;
@@ -10,6 +11,7 @@ import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
 import java.util.UUID;
 
 @Repository
@@ -52,6 +54,22 @@ public class PostgreSqlDocumentRepository implements DocumentRepository {
                           owner_subject = :ownerSubject
                           AND file_name = :fileName
                       );
+            """;
+
+    public static final String FIND_ALL_BY_OWNER_SUBJECT_SQL = """
+                    SELECT
+                      document_id,
+                      file_name,
+                      file_size_bytes,
+                      content_type,
+                      uploaded_at
+                    FROM
+                      document
+                    WHERE
+                      owner_subject =:ownerSubject
+                    ORDER BY
+                      uploaded_at DESC,
+                      document_id DESC;
             """;
 
     public static final String DOCUMENT_NAME_CONSTRAINT = "uq_document_owner_subject_file_name";
@@ -104,5 +122,16 @@ public class PostgreSqlDocumentRepository implements DocumentRepository {
         jdbcClient.sql(DELETE_BY_DOCUMENT_ID_AND_OWNER_SUBJECT_SQL)
                 .paramSource(mapSqlParameterSource)
                 .update();
+    }
+
+    @Override
+    public List<DocumentListing> findAllByOwnerSubject(String ownerSubject) {
+        MapSqlParameterSource mapSqlParameterSource = new MapSqlParameterSource()
+                .addValue("ownerSubject", ownerSubject);
+
+        return jdbcClient.sql(FIND_ALL_BY_OWNER_SUBJECT_SQL)
+                .paramSource(mapSqlParameterSource)
+                .query(DocumentListing.class)
+                .list();
     }
 }
