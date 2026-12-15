@@ -2,6 +2,7 @@ package io.github.kschafer2.securedocumentplatform.web.controller;
 
 import io.github.kschafer2.securedocumentplatform.application.DocumentService;
 import io.github.kschafer2.securedocumentplatform.application.list.DocumentListing;
+import io.github.kschafer2.securedocumentplatform.application.metadata.DocumentMetadata;
 import io.github.kschafer2.securedocumentplatform.application.upload.UploadContent;
 import io.github.kschafer2.securedocumentplatform.security.SecurityConfig;
 import org.junit.jupiter.api.Assertions;
@@ -142,13 +143,29 @@ class DocumentControllerTest {
     @Test
     void getDocumentMetadata() throws Exception {
         UUID documentId = UUID.randomUUID();
+        OffsetDateTime now = OffsetDateTime.parse("2026-12-15T12:00:00Z");
+
+        DocumentMetadata documentMetadata = new DocumentMetadata(
+                documentId,
+                "file",
+                8L,
+                "text/plain",
+                now
+        );
+        when(documentService.getDocument(documentId, "scooby"))
+                .thenReturn(documentMetadata);
 
         mockMvc.perform(get("/documents/" + documentId)
-                        .with(jwt())
+                        .with(jwt().jwt(jwt -> jwt.subject("scooby")))
                 )
                 .andExpect(status().is(200))
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
-                .andExpect(jsonPath("$.documentId").value(documentId.toString()));
+                .andExpect(jsonPath("$.documentId").value(documentMetadata.documentId().toString()))
+                .andExpect(jsonPath("$.fileName").value(documentMetadata.fileName()))
+                .andExpect(jsonPath("$.fileSizeBytes").value(documentMetadata.fileSizeBytes()))
+                .andExpect(jsonPath("$.contentType").value(documentMetadata.contentType()))
+                .andExpect(jsonPath("$.uploadedAt").value("2026-12-15T12:00:00Z"))
+                .andExpect(jsonPath("$.ownerSubject").doesNotHaveJsonPath());
     }
 
     @Test
@@ -192,6 +209,8 @@ class DocumentControllerTest {
     void noAuthenticationUploadDocument() throws Exception {
         mockMvc.perform(post("/documents"))
                 .andExpect(status().is(401));
+
+        verifyNoInteractions(documentService);
     }
 
     @Test
@@ -208,6 +227,8 @@ class DocumentControllerTest {
 
         mockMvc.perform(get("/documents/" + documentId))
                 .andExpect(status().is(401));
+
+        verifyNoInteractions(documentService);
     }
 
     @Test
@@ -216,6 +237,8 @@ class DocumentControllerTest {
 
         mockMvc.perform(get("/documents/" + documentId + "/content"))
                 .andExpect(status().is(401));
+
+        verifyNoInteractions(documentService);
     }
 
     @Test
@@ -224,5 +247,7 @@ class DocumentControllerTest {
 
         mockMvc.perform(delete("/documents/" + documentId))
                 .andExpect(status().is(401));
+
+        verifyNoInteractions(documentService);
     }
 }

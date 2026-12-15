@@ -1,6 +1,7 @@
 package io.github.kschafer2.securedocumentplatform.web.controller;
 
 import io.github.kschafer2.securedocumentplatform.application.DocumentService;
+import io.github.kschafer2.securedocumentplatform.application.metadata.DocumentMetadata;
 import io.github.kschafer2.securedocumentplatform.web.adapter.MultipartFileUploadContent;
 import io.github.kschafer2.securedocumentplatform.web.response.DocumentMetadataResponse;
 import jakarta.servlet.http.HttpServletRequest;
@@ -29,7 +30,8 @@ public class DocumentController {
     }
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<Void> uploadDocument(HttpServletRequest request, Principal auth, @RequestPart("file") MultipartFile file) {
+    public ResponseEntity<Void> uploadDocument(HttpServletRequest request, Principal auth,
+                                               @RequestPart("file") MultipartFile file) {
         logRequest(request, auth);
 
         UUID documentId = documentService.upload(auth.getName(), new MultipartFileUploadContent(file));
@@ -42,8 +44,8 @@ public class DocumentController {
     }
 
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<List<DocumentMetadataResponse>> listDocuments(HttpServletRequest httpRequest, Principal auth) {
-        logRequest(httpRequest, auth);
+    public ResponseEntity<List<DocumentMetadataResponse>> listDocuments(HttpServletRequest request, Principal auth) {
+        logRequest(request, auth);
 
         return ResponseEntity.ok(
                 documentService.listDocuments(auth.getName())
@@ -62,35 +64,40 @@ public class DocumentController {
     }
 
     @GetMapping(path = "/{documentId}", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<DocumentMetadataResponse> getDocumentMetadata(HttpServletRequest httpRequest, Principal auth, @PathVariable UUID documentId) {
-        logRequest(httpRequest, auth);
+    public ResponseEntity<DocumentMetadataResponse> getDocumentMetadata(HttpServletRequest request, Principal auth,
+                                                                        @PathVariable UUID documentId) {
+        logRequest(request, auth);
+
+        DocumentMetadata documentMetadata = documentService.getDocument(documentId, auth.getName());
 
         return ResponseEntity.ok(
                 new DocumentMetadataResponse(
-                        documentId,
-                        null,
-                        0L,
-                        null,
-                        null
+                        documentMetadata.documentId(),
+                        documentMetadata.fileName(),
+                        documentMetadata.fileSizeBytes(),
+                        documentMetadata.contentType(),
+                        documentMetadata.uploadedAt()
                 )
         );
     }
 
     @GetMapping(path = "/{documentId}/content")
-    public ResponseEntity<?> downloadDocumentContent(HttpServletRequest httpRequest, Principal auth, @PathVariable UUID documentId) {
-        logRequest(httpRequest, auth);
+    public ResponseEntity<?> downloadDocumentContent(HttpServletRequest request, Principal auth,
+                                                     @PathVariable UUID documentId) {
+        logRequest(request, auth);
 
         return ResponseEntity.ok().build();
     }
 
     @DeleteMapping(path = "/{documentId}")
-    public ResponseEntity<Void> deleteDocument(HttpServletRequest httpRequest, Principal auth, @PathVariable UUID documentId) {
-        logRequest(httpRequest, auth);
+    public ResponseEntity<Void> deleteDocument(HttpServletRequest request, Principal auth,
+                                               @PathVariable UUID documentId) {
+        logRequest(request, auth);
 
         return ResponseEntity.noContent().build();
     }
 
-    private static void logRequest(HttpServletRequest http, Principal auth) {
-        log.info("{} {}; ownerSubject: {}", http.getMethod(), http.getRequestURI(), auth.getName());
+    private static void logRequest(HttpServletRequest request, Principal auth) {
+        log.info("{} {}; ownerSubject: {}", request.getMethod(), request.getRequestURI(), auth.getName());
     }
 }

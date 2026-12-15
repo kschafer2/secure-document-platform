@@ -70,7 +70,8 @@ public class DocumentHttpIntegrationTests {
                 "file".getBytes()
         );
 
-        MvcResult result = mockMvc.perform(multipart("/documents").file(file).with(jwt()))
+        MvcResult result = mockMvc.perform(multipart("/documents").file(file)
+                        .with(jwt()))
                 .andExpect(status().isCreated()).andReturn();
 
         String location = result.getResponse().getHeader(HttpHeaders.LOCATION);
@@ -108,10 +109,39 @@ public class DocumentHttpIntegrationTests {
 
         Assertions.assertEquals(2, inserted);
 
-        mockMvc.perform(get("/documents").with(jwt().jwt(jwt -> jwt.subject("owner1"))))
+        mockMvc.perform(get("/documents")
+                        .with(jwt().jwt(jwt -> jwt.subject("owner1"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isArray())
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].documentId").value(document1.documentId().toString()));
+    }
+
+    @Test
+    void documentMetadata() throws Exception {
+        DocumentRow document1 = new DocumentRow(
+                UUID.randomUUID(),
+                "owner1",
+                "file1",
+                14L,
+                "text/plain",
+                OffsetDateTime.now()
+        );
+        DocumentRow document2 = new DocumentRow(
+                UUID.randomUUID(),
+                "owner2",
+                "file2",
+                14L,
+                "text/plain",
+                OffsetDateTime.now()
+        );
+        int inserted = TestDocumentRepositoryOperations.insertDocuments(jdbcClient, document1, document2);
+
+        Assertions.assertEquals(2, inserted);
+
+        mockMvc.perform(get("/documents/" + document1.documentId())
+                        .with(jwt().jwt(jwt -> jwt.subject("owner1"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.documentId").value(document1.documentId().toString()));
     }
 }

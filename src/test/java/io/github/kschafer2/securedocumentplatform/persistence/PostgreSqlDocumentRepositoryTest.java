@@ -1,6 +1,8 @@
 package io.github.kschafer2.securedocumentplatform.persistence;
 
 import io.github.kschafer2.securedocumentplatform.application.list.DocumentListing;
+import io.github.kschafer2.securedocumentplatform.application.metadata.DocumentMetadata;
+import io.github.kschafer2.securedocumentplatform.application.metadata.DocumentNotFoundException;
 import io.github.kschafer2.securedocumentplatform.application.upload.NewDocument;
 import io.github.kschafer2.securedocumentplatform.application.upload.exception.DocumentNameConflictException;
 import org.junit.jupiter.api.Assertions;
@@ -14,6 +16,7 @@ import org.postgresql.util.PSQLException;
 import org.postgresql.util.PSQLState;
 import org.postgresql.util.ServerErrorMessage;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
@@ -22,6 +25,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -39,6 +43,9 @@ class PostgreSqlDocumentRepositoryTest {
 
     @Mock
     JdbcClient.MappedQuerySpec<DocumentListing> documentListingMappedQuerySpec;
+
+    @Mock
+    JdbcClient.MappedQuerySpec<DocumentMetadata> documentMetadataMappedQuerySpec;
 
     @Mock
     PSQLException psqlException;
@@ -159,7 +166,14 @@ class PostgreSqlDocumentRepositoryTest {
 
     @Test
     void findAllByOwnerSubject() {
-        List<DocumentListing> documentListings = List.of(new DocumentListing(UUID.randomUUID(), "file", 12L, "text/plain", OffsetDateTime.now()));
+        List<DocumentListing> documentListings = List.of(
+                new DocumentListing(
+                        UUID.randomUUID(),
+                        "file",
+                        12L,
+                        "text/plain",
+                        OffsetDateTime.now())
+        );
 
         when(jdbcClient.sql(PostgreSqlDocumentRepository.FIND_ALL_BY_OWNER_SUBJECT_SQL))
                 .thenReturn(statementSpec);
@@ -174,5 +188,41 @@ class PostgreSqlDocumentRepositoryTest {
 
         Assertions.assertEquals("scooby", paramSource.getValue("ownerSubject"));
         Assertions.assertEquals(result, documentListings);
+    }
+
+    @Test
+    void findByDocumentIdAndOwnerSubject() {
+        DocumentMetadata documentMetadata = new DocumentMetadata(UUID.randomUUID(), "file", 12L, "text/plain", OffsetDateTime.now());
+
+        when(jdbcClient.sql(PostgreSqlDocumentRepository.FIND_BY_DOCUMENT_ID_AND_OWNER_SUBJECT_SQL))
+                .thenReturn(statementSpec);
+        ArgumentCaptor<MapSqlParameterSource> captor = ArgumentCaptor.forClass(MapSqlParameterSource.class);
+        when(statementSpec.paramSource(captor.capture())).thenReturn(statementSpec);
+        when(statementSpec.query(DocumentMetadata.class)).thenReturn(documentMetadataMappedQuerySpec);
+        when(documentMetadataMappedQuerySpec.single()).thenReturn(documentMetadata);
+
+        DocumentMetadata result = repository.findByDocumentIdAndOwnerSubject(documentMetadata.documentId(), "scooby");
+
+        MapSqlParameterSource paramSource = captor.getValue();
+
+        Assertions.assertEquals("scooby", paramSource.getValue("ownerSubject"));
+        Assertions.assertEquals(documentMetadata.documentId(), paramSource.getValue("documentId"));
+        Assertions.assertEquals(result, documentMetadata);
+    }
+
+    @Test
+    void findByDocumentIdAndOwnerSubjectNotFound() {
+        DocumentMetadata documentMetadata = new DocumentMetadata(UUID.randomUUID(), "file", 12L, "text/plain", OffsetDateTime.now());
+
+        when(jdbcClient.sql(PostgreSqlDocumentRepository.FIND_BY_DOCUMENT_ID_AND_OWNER_SUBJECT_SQL))
+                .thenReturn(statementSpec);
+        when(statementSpec.paramSource(any())).thenReturn(statementSpec);
+        when(statementSpec.query(DocumentMetadata.class)).thenReturn(documentMetadataMappedQuerySpec);
+        when(documentMetadataMappedQuerySpec.single()).thenThrow(new EmptyResultDataAccessException("oops", 1));
+
+        Assertions.assertThrows(
+                DocumentNotFoundException.class,
+                () -> repository.findByDocumentIdAndOwnerSubject(documentMetadata.documentId(), "scooby")
+        );
     }
 }

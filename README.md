@@ -69,7 +69,7 @@ Completed design work includes:
 - architecture decision records
 - upload workflow and failure-handling design
 
-The authenticated document-upload flow is implemented; the remaining Milestone 1 endpoints are still in progress.
+Authenticated document upload, listing, and metadata retrieval are implemented. Document content retrieval and deletion remain in progress.
 
 ---
 

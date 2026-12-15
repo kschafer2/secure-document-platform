@@ -1,6 +1,8 @@
 package io.github.kschafer2.securedocumentplatform.application;
 
 import io.github.kschafer2.securedocumentplatform.application.list.DocumentListing;
+import io.github.kschafer2.securedocumentplatform.application.metadata.DocumentMetadata;
+import io.github.kschafer2.securedocumentplatform.application.metadata.DocumentNotFoundException;
 import io.github.kschafer2.securedocumentplatform.application.upload.*;
 import io.github.kschafer2.securedocumentplatform.application.upload.exception.DocumentFileReadException;
 import io.github.kschafer2.securedocumentplatform.application.upload.exception.DocumentNameConflictException;
@@ -245,6 +247,61 @@ class DefaultDocumentServiceTest {
         DataAccessResourceFailureException thrown = Assertions.assertThrows(
                 DataAccessResourceFailureException.class,
                 () -> documentService.listDocuments("scooby")
+        );
+
+        assertThat(thrown).isSameAs(failure);
+        verifyNoInteractions(objectStorage);
+    }
+
+    @Test
+    void getDocument() {
+        String ownerSubject = "burt";
+
+        DocumentMetadata documentMetadata = new DocumentMetadata(
+                UUID.randomUUID(),
+                "file",
+                8L,
+                "text/plain",
+                OffsetDateTime.now()
+        );
+
+        when(documentRepository.findByDocumentIdAndOwnerSubject(documentMetadata.documentId(), ownerSubject))
+                .thenReturn(documentMetadata);
+
+        DocumentMetadata result = documentService.getDocument(documentMetadata.documentId(), ownerSubject);
+
+        Assertions.assertEquals(documentMetadata, result);
+        verifyNoInteractions(objectStorage);
+    }
+
+    @Test
+    void getDocumentNotFound() {
+        UUID documentId = UUID.randomUUID();
+        DocumentNotFoundException failure = new DocumentNotFoundException(documentId, "scooby", new RuntimeException());
+
+        when(documentRepository.findByDocumentIdAndOwnerSubject(documentId, "scooby"))
+                .thenThrow(failure);
+
+        DocumentNotFoundException thrown = Assertions.assertThrows(
+                DocumentNotFoundException.class,
+                () -> documentService.getDocument(documentId, "scooby")
+        );
+
+        assertThat(thrown).isSameAs(failure);
+        verifyNoInteractions(objectStorage);
+    }
+
+    @Test
+    void getDocumentLookupFailure() {
+        UUID documentId = UUID.randomUUID();
+        DataAccessResourceFailureException failure = new DataAccessResourceFailureException("oops");
+
+        when(documentRepository.findByDocumentIdAndOwnerSubject(documentId, "scooby"))
+                .thenThrow(failure);
+
+        DataAccessResourceFailureException thrown = Assertions.assertThrows(
+                DataAccessResourceFailureException.class,
+                () -> documentService.getDocument(documentId, "scooby")
         );
 
         assertThat(thrown).isSameAs(failure);
