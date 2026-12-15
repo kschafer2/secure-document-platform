@@ -1,5 +1,6 @@
 package io.github.kschafer2.securedocumentplatform.web.error;
 
+import io.github.kschafer2.securedocumentplatform.application.metadata.DocumentNotFoundException;
 import io.github.kschafer2.securedocumentplatform.application.upload.exception.*;
 import jakarta.servlet.http.HttpServletRequest;
 import org.jspecify.annotations.Nullable;
@@ -75,6 +76,17 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
                 "The given filename is invalid."
         );
         problemDetail.setProperty("code", "INVALID_FILE_NAME");
+        return problemDetail;
+    }
+
+    @ExceptionHandler(DocumentNotFoundException.class)
+    ProblemDetail handleDocumentNotFound(HttpServletRequest request) {
+        logDebug("Document not found.", request);
+        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(
+                HttpStatus.NOT_FOUND,
+                "The requested document could not be found."
+        );
+        problemDetail.setProperty("code", "DOCUMENT_NOT_FOUND");
         return problemDetail;
     }
 

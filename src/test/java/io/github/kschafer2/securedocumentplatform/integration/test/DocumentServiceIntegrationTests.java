@@ -2,6 +2,8 @@ package io.github.kschafer2.securedocumentplatform.integration.test;
 
 import io.github.kschafer2.securedocumentplatform.application.DocumentService;
 import io.github.kschafer2.securedocumentplatform.application.list.DocumentListing;
+import io.github.kschafer2.securedocumentplatform.application.metadata.DocumentMetadata;
+import io.github.kschafer2.securedocumentplatform.application.metadata.DocumentNotFoundException;
 import io.github.kschafer2.securedocumentplatform.application.upload.UploadContent;
 import io.github.kschafer2.securedocumentplatform.integration.*;
 import io.github.kschafer2.securedocumentplatform.persistence.SeaweedFsProperties;
@@ -178,5 +180,68 @@ class DocumentServiceIntegrationTests {
 		List<DocumentListing> santasList = documentService.listDocuments("santa");
 
 		Assertions.assertTrue(santasList.isEmpty());
+	}
+
+	@Test
+	void getDocumentSuccess() {
+		DocumentRow documentRow = new DocumentRow(
+				UUID.randomUUID(),
+				"scooby",
+				"file1",
+				14L,
+				"text/plain",
+				OffsetDateTime.parse("2026-12-15T10:00:00Z")
+		);
+		int inserted = TestDocumentRepositoryOperations.insertDocuments(jdbcClient, documentRow);
+
+		Assertions.assertEquals(1, inserted);
+
+		DocumentMetadata result = documentService.getDocument(documentRow.documentId(), "scooby");
+
+		Assertions.assertEquals(documentRow.documentId(), result.documentId());
+		Assertions.assertEquals(documentRow.fileName(), result.fileName());
+		Assertions.assertEquals(documentRow.fileSizeBytes(), result.fileSizeBytes());
+		Assertions.assertEquals(documentRow.contentType(), result.contentType());
+		Assertions.assertEquals(documentRow.uploadedAt(), result.uploadedAt());
+	}
+
+	@Test
+	void getDocumentWrongOwner() {
+		DocumentRow documentRow = new DocumentRow(
+				UUID.randomUUID(),
+				"scooby",
+				"file1",
+				14L,
+				"text/plain",
+				OffsetDateTime.now()
+		);
+		int inserted = TestDocumentRepositoryOperations.insertDocuments(jdbcClient, documentRow);
+
+		Assertions.assertEquals(1, inserted);
+
+		Assertions.assertThrows(
+				DocumentNotFoundException.class,
+				() -> documentService.getDocument(documentRow.documentId(), "shaggy")
+		);
+	}
+
+	@Test
+	void getDocumentNonExistentDocument() {
+		DocumentRow documentRow = new DocumentRow(
+				UUID.randomUUID(),
+				"scooby",
+				"file1",
+				14L,
+				"text/plain",
+				OffsetDateTime.now()
+		);
+		int inserted = TestDocumentRepositoryOperations.insertDocuments(jdbcClient, documentRow);
+
+		Assertions.assertEquals(1, inserted);
+
+		Assertions.assertThrows(
+				DocumentNotFoundException.class,
+				() -> documentService.getDocument(UUID.randomUUID(), "scooby")
+		);
 	}
 }

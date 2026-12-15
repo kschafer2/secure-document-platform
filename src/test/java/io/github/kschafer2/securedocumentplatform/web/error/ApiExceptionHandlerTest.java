@@ -1,6 +1,7 @@
 package io.github.kschafer2.securedocumentplatform.web.error;
 
 import io.github.kschafer2.securedocumentplatform.application.DocumentService;
+import io.github.kschafer2.securedocumentplatform.application.metadata.DocumentNotFoundException;
 import io.github.kschafer2.securedocumentplatform.application.upload.exception.*;
 import io.github.kschafer2.securedocumentplatform.security.SecurityConfig;
 import io.github.kschafer2.securedocumentplatform.web.controller.DocumentController;
@@ -9,6 +10,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
@@ -16,6 +18,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.io.IOException;
+import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
@@ -226,6 +229,41 @@ class ApiExceptionHandlerTest {
     }
 
     @Test
+    void handleDocumentNotFound() throws Exception {
+        UUID documentId = UUID.randomUUID();
+
+        when(documentService.getDocument(any(), any()))
+                .thenThrow(new DocumentNotFoundException(
+                        documentId,
+                        "scooby",
+                        new EmptyResultDataAccessException(1)
+                ));
+
+        mockMvc.perform(
+                get("/documents/" + documentId)
+                .with(jwt().jwt(jwt -> jwt.subject("scooby")))
+        )
+                .andExpect(
+                        status().is(404)
+                )
+                .andExpect(
+                        content().contentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE)
+                )
+                .andExpect(
+                        jsonPath("$.status")
+                                .value(404)
+                )
+                .andExpect(
+                        jsonPath("$.code")
+                                .value("DOCUMENT_NOT_FOUND")
+                )
+                .andExpect(
+                        jsonPath("$.detail")
+                                .value("The requested document could not be found.")
+                );
+    }
+
+    @Test
     void handleContentTypeDetectionFailure() throws Exception {
         MockMultipartFile file = new MockMultipartFile(
                 "file",
@@ -374,11 +412,38 @@ class ApiExceptionHandlerTest {
     }
 
     @Test
-    void handleDatabaseConnectionFailure() throws Exception {
+    void handleDatabaseConnectionFailureListDocuments() throws Exception {
         when(documentService.listDocuments(any()))
                 .thenThrow(new DataAccessResourceFailureException("oops!"));
 
         mockMvc.perform(get("/documents").with(jwt()))
+                .andExpect(
+                        status().is(500)
+                )
+                .andExpect(
+                        content().contentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE)
+                )
+                .andExpect(
+                        jsonPath("$.status")
+                                .value(500)
+                )
+                .andExpect(
+                        jsonPath("$.code")
+                                .value("SYSTEM_ERROR")
+                )
+                .andExpect(
+                        jsonPath("$.detail")
+                                .value("An unexpected error occurred.")
+                );
+    }
+
+    @Test
+    void handleDatabaseConnectionFailureGetDocumentMetadata() throws Exception {
+        when(documentService.getDocument(any(), any()))
+                .thenThrow(new DataAccessResourceFailureException("oops!"));
+
+        mockMvc.perform(get("/documents/" + UUID.randomUUID())
+                        .with(jwt()))
                 .andExpect(
                         status().is(500)
                 )

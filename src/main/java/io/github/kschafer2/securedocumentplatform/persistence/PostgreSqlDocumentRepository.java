@@ -2,11 +2,14 @@ package io.github.kschafer2.securedocumentplatform.persistence;
 
 import io.github.kschafer2.securedocumentplatform.application.DocumentRepository;
 import io.github.kschafer2.securedocumentplatform.application.list.DocumentListing;
+import io.github.kschafer2.securedocumentplatform.application.metadata.DocumentMetadata;
+import io.github.kschafer2.securedocumentplatform.application.metadata.DocumentNotFoundException;
 import io.github.kschafer2.securedocumentplatform.application.upload.NewDocument;
 import io.github.kschafer2.securedocumentplatform.application.upload.exception.DocumentNameConflictException;
 import org.postgresql.util.PSQLException;
 import org.postgresql.util.PSQLState;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -66,10 +69,24 @@ public class PostgreSqlDocumentRepository implements DocumentRepository {
                     FROM
                       document
                     WHERE
-                      owner_subject =:ownerSubject
+                      owner_subject = :ownerSubject
                     ORDER BY
                       uploaded_at DESC,
                       document_id DESC;
+            """;
+
+    public static final String FIND_BY_DOCUMENT_ID_AND_OWNER_SUBJECT_SQL = """
+                    SELECT
+                      document_id,
+                      file_name,
+                      file_size_bytes,
+                      content_type,
+                      uploaded_at
+                    FROM
+                      document
+                    WHERE
+                      document_id = :documentId
+                      AND owner_subject = :ownerSubject;
             """;
 
     public static final String DOCUMENT_NAME_CONSTRAINT = "uq_document_owner_subject_file_name";
@@ -133,5 +150,21 @@ public class PostgreSqlDocumentRepository implements DocumentRepository {
                 .paramSource(mapSqlParameterSource)
                 .query(DocumentListing.class)
                 .list();
+    }
+
+    @Override
+    public DocumentMetadata findByDocumentIdAndOwnerSubject(UUID documentId, String ownerSubject) {
+        MapSqlParameterSource mapSqlParameterSource = new MapSqlParameterSource()
+                .addValue("documentId", documentId)
+                .addValue("ownerSubject", ownerSubject);
+
+        try{
+            return jdbcClient.sql(FIND_BY_DOCUMENT_ID_AND_OWNER_SUBJECT_SQL)
+                    .paramSource(mapSqlParameterSource)
+                    .query(DocumentMetadata.class)
+                    .single();
+        } catch (EmptyResultDataAccessException e) {
+            throw new DocumentNotFoundException(documentId, ownerSubject, e);
+        }
     }
 }

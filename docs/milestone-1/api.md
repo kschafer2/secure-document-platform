@@ -188,6 +188,8 @@ for both:
 - nonexistent document ID
 - existing document owned by another user
 
+Both cases return error code `DOCUMENT_NOT_FOUND`.
+
 If the ownership-scoped PostgreSQL lookup fails, return `500 Internal Server Error`.
 
 ---

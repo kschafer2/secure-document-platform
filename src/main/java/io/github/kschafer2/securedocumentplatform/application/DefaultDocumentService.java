@@ -1,6 +1,7 @@
 package io.github.kschafer2.securedocumentplatform.application;
 
 import io.github.kschafer2.securedocumentplatform.application.list.DocumentListing;
+import io.github.kschafer2.securedocumentplatform.application.metadata.DocumentMetadata;
 import io.github.kschafer2.securedocumentplatform.application.upload.*;
 import io.github.kschafer2.securedocumentplatform.application.upload.exception.DocumentFileReadException;
 import io.github.kschafer2.securedocumentplatform.application.upload.exception.DocumentNameConflictException;
@@ -90,5 +91,10 @@ public class DefaultDocumentService implements DocumentService {
     @Override
     public List<DocumentListing> listDocuments(String ownerSubject) {
         return documentRepository.findAllByOwnerSubject(ownerSubject);
+    }
+
+    @Override
+    public DocumentMetadata getDocument(UUID documentId, String ownerSubject) {
+        return documentRepository.findByDocumentIdAndOwnerSubject(documentId, ownerSubject);
     }
 }
